@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cetak Dokumen A4 - RaporDigi PAUD</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Pengaturan dasar kertas A4 agar tampilan di layar dan hasil cetak identik 1:1 */
+        @page {
+            size: A4 portrait;
+            margin: 0mm;
+        }
+        * {
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        html, body {
+            font-family: 'Inter', sans-serif;
+            background-color: #e2e8f0;
+            color: #111827;
+            margin: 0;
+            padding: 0;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        .print-page {
+            background-color: #ffffff;
+            width: 210mm;
+            height: 297mm;
+            margin: 18px auto;
+            padding: 8mm 12mm;
+            box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.18);
+            border: 1px solid #cbd5e1;
+            position: relative;
+            overflow: hidden;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }
+        /* Background overlay watermark kertas PAUD */
+        .print-page::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image: url('watermark_default.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            opacity: 0.6;
+            pointer-events: none;
+            z-index: 0;
+        }
+        /* Mode halaman label bersih tanpa watermark */
+        .print-page.label-page::after {
+            background-image: none !important;
+            opacity: 0 !important;
+        }
+        .print-page > * {
+            position: relative;
+            z-index: 1;
+        }
+        .pas-foto-box {
+            width: 28mm;
+            height: 37mm;
+            border: 1px dashed #64748b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background: #f8fafc;
+            flex-shrink: 0;
+        }
+        .pas-foto-box img { width: 100%; height: 100%; object-fit: cover; }
+
+        .skl-piagam {
+            border: 8px double #0f766e !important;
+            padding: 12mm 14mm !important;
+        }
+        .skl-piagam::before {
+            content: '';
+            position: absolute;
+            inset: 5mm;
+            border: 1.5px solid #d97706;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        /* Styling Kartu Label Nama Siswa */
+        .label-card {
+            border: 2px solid #000000;
+            background: #ffffff;
+            text-align: center;
+            padding: 4mm 3mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 29mm;
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+        }
+        .label-nama {
+            font-weight: 800;
+            text-transform: uppercase;
+            line-height: 1.15;
+            color: #000000;
+            margin-bottom: 1.5mm;
+            word-break: break-word;
+            width: 100%;
+        }
+        .label-info {
+            font-size: 9.5pt;
+            line-height: 1.3;
+            color: #000000;
+            font-weight: 500;
+        }
+
+        .avoid-break {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+        }
+        .page-break-after {
+            page-break-after: always !important;
+            break-after: page !important;
+        }
+
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0mm;
+            }
+            html, body {
+                width: 210mm !important;
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print { display: none !important; }
+            #print-root {
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .print-page {
+                width: 210mm !important;
+                height: 296.5mm !important; /* Mencegah halaman kosong tambahan akibat pembulatan piksel */
+                margin: 0 !important;
+                padding: 8mm 12mm !important;
+                box-shadow: none !important;
+                border: none !important;
+                overflow: hidden !important;
+            }
+            .print-page.label-page {
+                padding: 10mm 10mm !important;
+            }
+            .skl-piagam {
+                border: 8px double #0f766e !important;
+                padding: 12mm 14mm !important;
+            }
+            .skl-piagam::before {
+                inset: 5mm !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Floating Print Toolbar (Hidden on Print) -->
+    <div class="no-print sticky top-0 z-50 bg-slate-900 text-white px-4 py-3 shadow-lg">
+        <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <button onclick="window.close()" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs font-semibold flex items-center gap-1.5">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i> Tutup
+                </button>
+                <div>
+                    <h1 class="text-sm font-bold leading-tight">Pratinjau Cetak A4</h1>
+                    <p id="toolbar-subtitle" class="text-[11px] text-slate-300">Memuat dokumen...</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 text-xs">
+                <!-- Dropdown pilihan jenis dokumen -->
+                <select id="tb-doc-type" onchange="changeDocType()" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-white text-xs font-semibold">
+                    <option value="rapor">Rapor (1 Siswa)</option>
+                    <option value="rapor_batch">Rapor Massal</option>
+                    <option value="profil">Cover & Profil (1 Siswa)</option>
+                    <option value="profil_batch">Cover & Profil Massal</option>
+                    <option value="skl">SKL (1 Siswa)</option>
+                    <option value="label">Label Nama Siswa</option>
+                </select>
+
+                <label id="wrap-tb-photo" class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="tb-photo" onchange="renderAll()" class="rounded"> Foto 3×4</label>
+                <label id="wrap-tb-karya" class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="tb-karya" onchange="renderAll()" class="rounded"> Hasil Karya</label>
+                <label id="wrap-tb-g7" class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="tb-g7" onchange="renderAll()" class="rounded"> G7KAIH</label>
+
+                <!-- Opsi khusus Label -->
+                <label id="wrap-tb-label-dup" class="hidden flex items-center gap-1.5 cursor-pointer" title="Cetak 2 label identik berdampingan untuk setiap siswa">
+                    <input type="checkbox" id="tb-label-dup" onchange="renderAll()" checked class="rounded"> Duplikat 2×/siswa
+                </label>
+
+                <select id="tb-skl-mode" onchange="renderAll()" class="hidden px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-white text-xs">
+                    <option value="resmi">Resmi Dinas</option>
+                    <option value="piagam">Piagam</option>
+                </select>
+                <input type="text" id="tb-skl-no" oninput="renderAll()" placeholder="No. Surat SKL" class="hidden px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-white text-xs w-40">
+                <button onclick="window.print()" class="px-4 py-2 bg-teal-500 hover:bg-teal-400 text-slate-950 font-extrabold rounded-xl flex items-center gap-2 transition shadow">
+                    <i data-lucide="printer" class="w-4 h-4"></i> Cetak / Simpan PDF
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="print-root" class="py-4 px-2"></div>
+
+    <script>
+        const DESC_BANK = {
+            nam: {
+                BB: 'belum berkembang dan masih memerlukan bimbingan penuh dalam mengenal serta membiasakan doa sehari-hari dan sikap sopan santun',
+                MB: 'mulai berkembang dalam mengucapkan doa sehari-hari serta menunjukkan perilaku saling menghormati dengan bimbingan guru',
+                BSH: 'berkembang sesuai harapan dalam membiasakan berdoa sebelum dan sesudah beraktivitas serta menunjukkan sikap sopan santun dan saling menghargai',
+                BSB: 'berkembang sangat baik serta mandiri dalam mengamalkan doa sehari-hari, bersyukur, dan menjadi teladan sikap sopan santun bagi teman-temannya'
+            },
+            jati: {
+                BB: 'belum berkembang dan masih memerlukan pendampingan untuk mengenali emosi diri serta menyesuaikan diri saat bermain bersama',
+                MB: 'mulai berkembang dalam mengelola emosi diri dan menunjukkan kemandirian sederhana dengan motivasi dari guru',
+                BSH: 'berkembang sesuai harapan dalam mengenali emosi diri, berinteraksi dengan teman sebaya, serta menunjukkan sikap mandiri di sekolah',
+                BSB: 'berkembang sangat baik dalam mengelola emosi, percaya diri, peduli terhadap teman, serta sangat mandiri dalam merawat diri dan barang pribadinya'
+            },
+            literasi: {
+                BB: 'belum berkembang dan masih memerlukan stimulasi bertahap dalam menyimak cerita, mengenal huruf, serta konsep bilangan sederhana',
+                MB: 'mulai berkembang dalam memahami isi cerita pendek, mengenal beberapa huruf/angka, dan bereksplorasi melalui permainan',
+                BSH: 'berkembang sesuai harapan dalam menyimak cerita, mengenal simbol huruf dan angka, serta menunjukkan rasa ingin tahu melalui kegiatan belajar bermain',
+                BSB: 'berkembang sangat baik dalam berkomunikasi, memahami cerita, mengenal konsep keaksaraan dan bilangan awal, serta aktif bereksperimen'
+            },
+            motorik: {
+                BB: 'belum berkembang dan masih perlu dilatih dalam koordinasi gerak dasar (kasar dan halus) melalui kegiatan bermain',
+                MB: 'mulai berkembang dalam melakukan gerakan lokomotor sederhana serta menggunakan alat tulis dan gunting dengan bimbingan',
+                BSH: 'berkembang sesuai harapan dalam koordinasi gerak tubuh, keseimbangan, serta keterampilan motorik halus seperti memegang pensil dan meronce',
+                BSB: 'berkembang sangat baik dengan kelincahan, koordinasi gerak tubuh yang mantap, serta ketelitian tinggi dalam aktivitas motorik halus'
+            },
+            seni: {
+                BB: 'belum berkembang dan masih memerlukan dorongan untuk mengekspresikan diri melalui kegiatan bernyanyi, mewarnai, atau berkarya',
+                MB: 'mulai berkembang dalam mencoba aktivitas seni seperti bernyanyi dan mewarnai dengan arahan guru',
+                BSH: 'berkembang sesuai harapan dalam mengekspresikan imajinasi melalui kegiatan bernyanyi, menggambar, mewarnai, dan membuat hasil karya sederhana',
+                BSB: 'berkembang sangat baik dengan kreativitas yang menonjol dalam menghasilkan karya seni, bernyanyi penuh ekspresi, serta menghargai karya teman'
+            }
+        };
+
+        const qs = new URLSearchParams(window.location.search);
+        let docType = qs.get('type') || 'rapor';
+        const kelasId = qs.get('kelas') || 'ALL';
+        const sid = qs.get('sid') || '';
+        const periodOverride = qs.get('period') || '';
+
+        let appData = null;
+
+        function getActivePeriod() {
+            const pid = periodOverride || appData.activePeriodId;
+            return appData.periods.find(p => p.id === pid) || appData.periods[0] || { id: '', ta: '-', sem: '1', label: '-', tanggalRapor: '-', tempat: '' };
+        }
+        function getAssessment(studentId) {
+            const pid = getActivePeriod().id;
+            const key = `${pid}_${studentId}`;
+            return (appData.assessments && appData.assessments[key]) ? appData.assessments[key] : {
+                nam: 'BSH', jati: 'BSH', literasi: 'BSH', motorik: 'BSH', seni: 'BSH',
+                bb: '', tb: '', sakit: 0, izin: 0, alpa: 0, narasi: {}, karya: [], g7kaihChecks: [], g7kaihPhotos: [],
+                catatanGuru: '', refleksiOrtu: '', refleksiKosong: true
+            };
+        }
+        function buildAutoNarasi(s, a) {
+            const panggilan = s.panggilan || (s.nama || '').split(' ')[0];
+            return {
+                nam: `Ananda ${panggilan} ${DESC_BANK.nam[a.nam || 'BSH']}.`,
+                jati: `Ananda ${panggilan} ${DESC_BANK.jati[a.jati || 'BSH']}.`,
+                literasi: `Ananda ${panggilan} ${DESC_BANK.literasi[a.literasi || 'BSH']}. Dalam aspek fisik motorik, ananda ${DESC_BANK.motorik[a.motorik || 'BSH']}. Selain itu, pada aspek seni ananda ${DESC_BANK.seni[a.seni || 'BSH']}.`
+            };
+        }
+
+        function buildKopHTML(l, subtitle = '') {
+            return `
+            <div class="flex items-center justify-center gap-4 border-b-4 border-double border-slate-900 pb-2 mb-2.5 avoid-break">
+                ${l.logo ? `<img src="${l.logo}" class="w-16 h-16 object-contain shrink-0">` : ''}
+                <div class="text-center">
+                    ${l.yayasan ? `<p class="text-xs font-bold uppercase tracking-wide">${l.yayasan}</p>` : ''}
+                    <h1 class="text-xl font-extrabold uppercase leading-tight">${l.nama}</h1>
+                    <p class="text-[11px]">NPSN: ${l.npsn || '-'} | ${l.alamat || ''}, ${l.desa || ''}, Kec. ${l.kecamatan || ''}, ${l.kabupaten || ''}</p>
+                    ${subtitle ? `<h2 class="text-xs font-bold uppercase mt-1 bg-teal-50 text-teal-900 border border-teal-200 inline-block px-5 py-0.5 rounded">${subtitle}</h2>` : ''}
+                </div>
+            </div>`;
+        }
+
+        function buildRaporHTML(s, opts, isLast = false) {
+            const l = appData.lembaga, ap = getActivePeriod(), cls = appData.classes.find(c => c.id === s.kelasId) || {};
+            const a = getAssessment(s.id);
+            const auto = buildAutoNarasi(s, a);
+            const nNam = a.narasi?.nam || auto.nam;
+            const nJati = a.narasi?.jati || auto.jati;
+            const nLit = a.narasi?.literasi || auto.literasi;
+
+            const hasKarya = opts.withKarya && a.karya && a.karya.length > 0;
+            const hasG7 = opts.withG7 && ((a.g7kaihPhotos && a.g7kaihPhotos.length > 0) || (a.g7kaihChecks && a.g7kaihChecks.length > 0));
+            const hasLampiran = hasKarya || hasG7;
+
+            let html = `
+            <div class="print-page ${(hasLampiran || !isLast) ? 'page-break-after' : ''}">
+                ${buildKopHTML(l, 'LAPORAN PERKEMBANGAN PESERTA DIDIK')}
+
+                <div class="flex justify-between items-start gap-4 mb-2.5 text-xs avoid-break">
+                    <table class="w-full">
+                        <tr><td class="py-0.5 w-44 font-semibold">Nama Peserta Didik</td><td class="w-3">:</td><td class="font-bold text-slate-900">${s.nama}</td></tr>
+                        <tr><td class="py-0.5 font-semibold">NISN / NIS</td><td>:</td><td>${s.nisn || '-'}</td></tr>
+                        <tr><td class="py-0.5 font-semibold">Kelompok / Fase</td><td>:</td><td>${cls.nama || '-'} / ${cls.fase || 'Fondasi'}</td></tr>
+                        <tr><td class="py-0.5 font-semibold">Semester / Tahun Pelajaran</td><td>:</td><td>${ap.sem === '1' ? 'Ganjil' : 'Genap'} / ${ap.ta}</td></tr>
+                        <tr><td class="py-0.5 font-semibold">Orang Tua / Wali</td><td>:</td><td>${s.ayah || '-'} / ${s.ibu || '-'}</td></tr>
+                    </table>
+                    ${opts.withPhoto ? `<div class="pas-foto-box">${s.foto ? `<img src="${s.foto}">` : '<span class="text-[10px] text-slate-400 text-center">Pas Foto<br>3 × 4</span>'}</div>` : ''}
+                </div>
+
+                <div class="space-y-1.5 text-xs">
+                    <div class="border border-slate-400 rounded-lg overflow-hidden avoid-break">
+                        <div class="bg-teal-700 text-white px-3 py-1 font-bold uppercase flex justify-between"><span>1. Nilai Agama dan Budi Pekerti</span><span>${a.nam || 'BSH'}</span></div>
+                        <div class="px-2.5 py-2 text-justify leading-snug">${nNam}</div>
+                    </div>
+                    <div class="border border-slate-400 rounded-lg overflow-hidden avoid-break">
+                        <div class="bg-teal-700 text-white px-3 py-1 font-bold uppercase flex justify-between"><span>2. Jati Diri</span><span>${a.jati || 'BSH'}</span></div>
+                        <div class="px-2.5 py-2 text-justify leading-snug">${nJati}</div>
+                    </div>
+                    <div class="border border-slate-400 rounded-lg overflow-hidden avoid-break">
+                        <div class="bg-teal-700 text-white px-3 py-1 font-bold uppercase flex justify-between"><span>3. Dasar-Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa & Seni</span><span>${a.literasi || 'BSH'}</span></div>
+                        <div class="px-2.5 py-2 text-justify leading-snug">${nLit}</div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 avoid-break">
+                        <div class="border border-slate-400 rounded-lg overflow-hidden">
+                            <div class="bg-slate-200 px-3 py-1 font-bold uppercase">Pertumbuhan Fisik</div>
+                            <table class="w-full"><tr class="border-b"><td class="px-3 py-1">Berat Badan (BB)</td><td class="px-3 py-1 text-right font-bold">${a.bb ? a.bb + ' kg' : '-'}</td></tr><tr><td class="px-3 py-1">Tinggi Badan (TB)</td><td class="px-3 py-1 text-right font-bold">${a.tb ? a.tb + ' cm' : '-'}</td></tr></table>
+                        </div>
+                        <div class="border border-slate-400 rounded-lg overflow-hidden">
+                            <div class="bg-slate-200 px-3 py-1 font-bold uppercase">Ketidakhadiran</div>
+                            <table class="w-full"><tr class="border-b"><td class="px-3 py-1">Sakit / Izin / Alpa</td><td class="px-3 py-1 text-right font-bold">${a.sakit ?? 0} / ${a.izin ?? 0} / ${a.alpa ?? 0} hari</td></tr><tr><td class="px-3 py-1 text-[11px] text-slate-500">BB / MB / BSH / BSB</td><td class="px-3 py-1 text-right text-[11px] text-slate-500">Capaian PAUD</td></tr></table>
+                        </div>
+                    </div>
+
+                    <div class="border border-slate-400 rounded-lg overflow-hidden avoid-break">
+                        <div class="bg-slate-200 px-3 py-1 font-bold uppercase">Catatan Guru</div>
+                        <div class="px-2.5 py-1.5 text-justify leading-snug">${a.catatanGuru || '-'}</div>
+                    </div>
+                    <div class="border border-slate-400 rounded-lg overflow-hidden avoid-break">
+                        <div class="bg-slate-200 px-3 py-1 font-bold uppercase">Refleksi Orang Tua / Wali</div>
+                        <div class="px-2.5 py-2">${(!a.refleksiKosong && a.refleksiOrtu) ? `<p class="text-justify">${a.refleksiOrtu}</p>` : '<div class="space-y-3 py-0.5"><div class="border-b border-dotted border-slate-500 h-2.5"></div><div class="border-b border-dotted border-slate-500 h-2.5"></div></div>'}</div>
+                    </div>
+                </div>
+
+                <div class="mt-3 text-xs avoid-break">
+                    <div class="grid grid-cols-2 gap-8 text-center">
+                        <div><p>Mengetahui,</p><p>Orang Tua / Wali Murid</p><div class="h-10"></div><p class="font-bold underline">( ${s.ayah || s.ibu || '.........................'} )</p></div>
+                        <div><p>${ap.tempat || l.kabupaten}, ${ap.tanggalRapor}</p><p>Wali Kelas ${cls.nama || ''}</p><div class="h-10"></div><p class="font-bold underline">${cls.wali || '-'}</p><p class="text-[11px]">NIP/NUPTK. ${cls.nip || '-'}</p></div>
+                    </div>
+                    <div class="text-center mt-2"><p>Mengetahui,</p><p>Kepala ${l.nama}</p><div class="h-10"></div><p class="font-bold underline">${l.kepsek || '-'}</p><p class="text-[11px]">NIP/NUPTK. ${l.nipKepsek || '-'}</p></div>
+                </div>
+            </div>`;
+
+            if (hasLampiran) {
+                html += `<div class="print-page ${!isLast ? 'page-break-after' : ''}">
+                    <h2 class="text-base font-extrabold uppercase text-center border-b-2 border-slate-900 pb-2 mb-4">LAMPIRAN DOKUMENTASI — ${s.nama}</h2>
+                    ${hasKarya ? `<div class="mb-5 avoid-break"><h3 class="text-sm font-bold uppercase bg-teal-50 text-teal-900 px-3 py-1 rounded border border-teal-200 mb-3">A. Foto Hasil Karya Anak</h3><div class="grid grid-cols-2 gap-3">${a.karya.map(p => `<div class="border border-slate-300 rounded-lg overflow-hidden avoid-break"><img src="${p.url}" class="w-full h-auto max-h-[85mm] object-contain bg-white p-1"><p class="p-2 text-xs text-center font-medium">${p.caption || 'Hasil karya ananda'}</p></div>`).join('')}</div></div>` : ''}
+                    ${hasG7 ? `<div class="avoid-break"><h3 class="text-sm font-bold uppercase bg-amber-50 text-amber-900 px-3 py-1 rounded border border-amber-200 mb-2">B. Gerakan 7 Kebiasaan Anak Indonesia Hebat (G7KAIH)</h3>${a.g7kaihChecks?.length ? `<p class="text-xs mb-3"><b>Kebiasaan yang tampak:</b> ${a.g7kaihChecks.join(', ')}.</p>` : ''}${a.g7kaihPhotos?.length ? `<div class="grid grid-cols-2 gap-3">${a.g7kaihPhotos.map(p => `<div class="border border-slate-300 rounded-lg overflow-hidden avoid-break"><img src="${p.url}" class="w-full h-auto max-h-[85mm] object-contain bg-white p-1"><p class="p-2 text-xs text-center font-medium">${p.caption || 'Dokumentasi G7KAIH'}</p></div>`).join('')}</div>` : ''}</div>` : ''}
+                </div>`;
+            }
+            return html;
+        }
+
+        function buildProfilHTML(s, isLast = false) {
+            const l = appData.lembaga, ap = getActivePeriod(), cls = appData.classes.find(c => c.id === s.kelasId) || {};
+            return `
+            <div class="print-page page-break-after flex flex-col items-center justify-between text-center border-8 border-double border-teal-700 py-14 px-10">
+                <div>
+                    ${l.logo ? `<img src="${l.logo}" class="w-32 h-32 object-contain mx-auto mb-5">` : ''}
+                    <p class="text-sm font-bold uppercase tracking-widest text-teal-800">${l.yayasan || ''}</p>
+                    <h1 class="text-3xl font-extrabold uppercase mt-2">LAPORAN HASIL BELAJAR<br>PESERTA DIDIK</h1>
+                    <p class="text-base font-semibold text-slate-600 mt-1">PENDIDIKAN ANAK USIA DINI (PAUD)</p>
+                </div>
+                <div class="w-full max-w-md border-2 border-slate-900 rounded-2xl p-6 space-y-2">
+                    <p class="text-sm font-semibold uppercase text-slate-500">Nama Peserta Didik</p>
+                    <p class="text-2xl font-extrabold uppercase">${s.nama}</p>
+                    <p class="text-base font-semibold pt-2 border-t border-slate-200">NIS / NISN: ${s.nisn || '-'}</p>
+                </div>
+                <div class="space-y-1">
+                    <h2 class="text-xl font-extrabold uppercase">${l.nama}</h2>
+                    <p class="text-sm">${l.alamat || ''}, ${l.desa || ''}, Kec. ${l.kecamatan || ''}, ${l.kabupaten || ''}</p>
+                    <p class="text-sm font-bold mt-2">NPSN: ${l.npsn || '-'} • Tahun Pelajaran ${ap.ta}</p>
+                </div>
+            </div>
+            <div class="print-page page-break-after">
+                ${buildKopHTML(l, 'PROFIL SATUAN PENDIDIKAN (SEKOLAH)')}
+                <table class="w-full text-sm leading-loose mt-6">
+                    <tr><td class="w-8">1.</td><td class="w-60 font-semibold">Nama Satuan Pendidikan</td><td class="w-4">:</td><td class="font-bold uppercase">${l.nama || '-'}</td></tr>
+                    <tr><td>2.</td><td class="font-semibold">NPSN</td><td>:</td><td>${l.npsn || '-'}</td></tr>
+                    <tr><td>3.</td><td class="font-semibold">SK Izin Operasional</td><td>:</td><td>${l.izinOp || '-'}</td></tr>
+                    <tr><td>4.</td><td class="font-semibold">Yayasan / Penyelenggara</td><td>:</td><td>${l.yayasan || '-'}</td></tr>
+                    <tr><td>5.</td><td class="font-semibold">Alamat</td><td>:</td><td>${l.alamat || '-'}</td></tr>
+                    <tr><td>6.</td><td class="font-semibold">Desa / Kelurahan</td><td>:</td><td>${l.desa || '-'}</td></tr>
+                    <tr><td>7.</td><td class="font-semibold">Kecamatan</td><td>:</td><td>${l.kecamatan || '-'}</td></tr>
+                    <tr><td>8.</td><td class="font-semibold">Kabupaten / Kota</td><td>:</td><td>${l.kabupaten || '-'}</td></tr>
+                    <tr><td>9.</td><td class="font-semibold">Provinsi</td><td>:</td><td>${l.provinsi || '-'}</td></tr>
+                    <tr><td>10.</td><td class="font-semibold">Kode Pos</td><td>:</td><td>${l.kodePos || '-'}</td></tr>
+                    <tr><td>11.</td><td class="font-semibold">Telepon / Email</td><td>:</td><td>${l.telp || '-'} / ${l.email || '-'}</td></tr>
+                    <tr><td>12.</td><td class="font-semibold">Tanggal Berdiri</td><td>:</td><td>${l.tglBerdiri || '-'}</td></tr>
+                    <tr><td>13.</td><td class="font-semibold">Akreditasi</td><td>:</td><td>${l.akreditasi || '-'}</td></tr>
+                    <tr><td>14.</td><td class="font-semibold">Kepala Satuan Pendidikan</td><td>:</td><td class="font-bold">${l.kepsek || '-'}</td></tr>
+                    <tr><td>15.</td><td class="font-semibold">NIP / NUPTK Kepala Sekolah</td><td>:</td><td>${l.nipKepsek || '-'}</td></tr>
+                </table>
+                <div class="mt-14 flex justify-end px-4 avoid-break">
+                    <div class="text-center text-sm">
+                        <p>${ap.tempat || l.kabupaten}, ${s.tglDiterima || ap.tanggalRapor}</p>
+                        <p>Kepala ${l.nama}</p>
+                        <div class="h-16"></div>
+                        <p class="font-bold underline">${l.kepsek || '-'}</p>
+                        <p class="text-xs">NIP/NUPTK. ${l.nipKepsek || '-'}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="print-page ${!isLast ? 'page-break-after' : ''}">
+                ${buildKopHTML(l, 'PROFIL PESERTA DIDIK')}
+                <table class="w-full text-sm leading-loose mt-6">
+                    <tr><td class="w-8">1.</td><td class="w-60 font-semibold">Nama Peserta Didik (Lengkap)</td><td class="w-4">:</td><td class="font-bold">${s.nama}</td></tr>
+                    <tr><td>2.</td><td class="font-semibold">Nama Panggilan</td><td>:</td><td>${s.panggilan || '-'}</td></tr>
+                    <tr><td>3.</td><td class="font-semibold">NIS / NISN</td><td>:</td><td>${s.nisn || '-'}</td></tr>
+                    <tr><td>4.</td><td class="font-semibold">NIK</td><td>:</td><td>${s.nik || '-'}</td></tr>
+                    <tr><td>5.</td><td class="font-semibold">Jenis Kelamin</td><td>:</td><td>${s.jk === 'P' ? 'Perempuan' : 'Laki-laki'}</td></tr>
+                    <tr><td>6.</td><td class="font-semibold">Tempat, Tanggal Lahir</td><td>:</td><td>${s.ttl || '-'}</td></tr>
+                    <tr><td>7.</td><td class="font-semibold">Agama</td><td>:</td><td>${s.agama || '-'}</td></tr>
+                    <tr><td>8.</td><td class="font-semibold">Anak ke- / Status Keluarga</td><td>:</td><td>${s.anakKe || 1} / ${s.statusKel || 'Anak Kandung'}</td></tr>
+                    <tr><td>9.</td><td class="font-semibold">Nama Orang Tua (Ayah / Ibu)</td><td>:</td><td>${s.ayah || '-'} / ${s.ibu || '-'}</td></tr>
+                    <tr><td>10.</td><td class="font-semibold">Pekerjaan Orang Tua</td><td>:</td><td>${s.pekerjaan || '-'}</td></tr>
+                    <tr><td>11.</td><td class="font-semibold">Alamat Peserta Didik</td><td>:</td><td>${s.alamat || '-'}</td></tr>
+                    <tr><td>12.</td><td class="font-semibold">Diterima di Satuan Ini</td><td>:</td><td>${cls.nama || '-'} pada tanggal ${s.tglDiterima || '-'}</td></tr>
+                </table>
+                <div class="mt-14 flex justify-between items-end px-4 avoid-break">
+                    <div class="pas-foto-box">${s.foto ? `<img src="${s.foto}">` : '<span class="text-xs text-slate-400 text-center">Pas Foto<br>3 × 4</span>'}</div>
+                    <div class="text-center text-sm">
+                        <p>${ap.tempat || l.kabupaten}, ${s.tglDiterima || ap.tanggalRapor}</p>
+                        <p>Kepala ${l.nama}</p>
+                        <div class="h-20"></div>
+                        <p class="font-bold underline">${l.kepsek || '-'}</p>
+                        <p class="text-xs">NIP/NUPTK. ${l.nipKepsek || '-'}</p>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function buildSKLHTML(s) {
+            const l = appData.lembaga, ap = getActivePeriod(), cls = appData.classes.find(c => c.id === s.kelasId) || {};
+            const mode = document.getElementById('tb-skl-mode').value || 'resmi';
+            const noSurat = document.getElementById('tb-skl-no').value.trim() || `${l.sklPrefix || ''}001/${new Date().getFullYear()}`;
+            return `
+            <div class="print-page ${mode === 'piagam' ? 'skl-piagam' : ''}">
+                <div class="flex items-center justify-center gap-4 border-b-4 border-double border-slate-900 pb-3 mb-6">
+                    ${l.logo ? `<img src="${l.logo}" class="w-16 h-16 object-contain shrink-0">` : ''}
+                    <div class="text-center">
+                        <p class="text-xs font-bold uppercase">${l.yayasan || ''}</p>
+                        <h1 class="text-2xl font-extrabold uppercase">${l.nama}</h1>
+                        <p class="text-xs">NPSN: ${l.npsn || '-'} | SK Izin: ${l.izinOp || '-'}<br>${l.alamat || ''}, ${l.desa || ''}, Kec. ${l.kecamatan || ''}, ${l.kabupaten || ''}</p>
+                    </div>
+                </div>
+                <div class="text-center mb-6">
+                    <h2 class="text-xl font-extrabold uppercase underline tracking-wide">SURAT KETERANGAN LULUS</h2>
+                    <p class="text-sm mt-1 font-semibold">Nomor: ${noSurat}</p>
+                </div>
+                <div class="text-sm leading-relaxed space-y-4 px-2">
+                    <p>Yang bertanda tangan di bawah ini, Kepala <b>${l.nama}</b>, Kecamatan ${l.kecamatan || '-'}, Kabupaten ${l.kabupaten || '-'}, menerangkan dengan sebenarnya bahwa:</p>
+                    <table class="w-full ml-4">
+                        <tr><td class="w-52 py-1 font-semibold">Nama Lengkap</td><td class="w-4">:</td><td class="font-bold uppercase">${s.nama}</td></tr>
+                        <tr><td class="py-1 font-semibold">Tempat, Tanggal Lahir</td><td>:</td><td>${s.ttl || '-'}</td></tr>
+                        <tr><td class="py-1 font-semibold">NISN / NIS</td><td>:</td><td>${s.nisn || '-'}</td></tr>
+                        <tr><td class="py-1 font-semibold">Jenis Kelamin</td><td>:</td><td>${s.jk === 'P' ? 'Perempuan' : 'Laki-laki'}</td></tr>
+                        <tr><td class="py-1 font-semibold">Nama Orang Tua / Wali</td><td>:</td><td>${s.ayah || s.ibu || '-'}</td></tr>
+                    </table>
+                    <p class="text-justify">Telah mengikuti dan menyelesaikan proses pembelajaran pada satuan pendidikan <b>${l.nama}</b> pada <b>${cls.nama || 'Kelompok'}</b> Tahun Pelajaran <b>${ap.ta}</b> dengan baik, sehingga dinyatakan:</p>
+                    <div class="text-center py-3"><span class="px-8 py-2 border-2 border-teal-700 bg-teal-50 text-teal-900 font-extrabold text-lg tracking-widest rounded-xl">LULUS / TAMAT BELAJAR</span></div>
+                    <p class="text-justify">Demikian surat keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya dalam keperluan pendaftaran ke jenjang pendidikan selanjutnya.</p>
+                </div>
+                <div class="mt-12 flex justify-between items-end px-6 avoid-break">
+                    <div class="pas-foto-box">${s.foto ? `<img src="${s.foto}">` : '<span class="text-xs text-slate-400 text-center">Pas Foto<br>3 × 4</span>'}</div>
+                    <div class="text-center text-sm">
+                        <p>${ap.tempat || l.kabupaten}, ${s.tglStatus || ap.tanggalRapor}</p>
+                        <p>Kepala ${l.nama}</p>
+                        <div class="h-20"></div>
+                        <p class="font-bold underline">${l.kepsek || '-'}</p>
+                        <p class="text-xs">NIP/NUPTK. ${l.nipKepsek || '-'}</p>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function getLabelFontSize(nama) {
+            const len = (nama || '').length;
+            if (len > 30) return '10.5pt';
+            if (len > 24) return '12pt';
+            if (len > 19) return '13.5pt';
+            return '15.5pt';
+        }
+
+        function buildLabelCardHTML(s) {
+            const nama = (s.nama || '-').toUpperCase();
+            const fontSize = getLabelFontSize(nama);
+            const nipdNisn = (s.nisn || '-');
+            const ttl = (s.ttl || '-');
+            return `
+            <div class="label-card">
+                <div class="label-nama" style="font-size:${fontSize};">${nama}</div>
+                <div class="label-info">NIPD / NISN : ${nipdNisn}</div>
+                <div class="label-info">Tempat, Tgl lahir : ${ttl}</div>
+            </div>`;
+        }
+
+        function buildLabelPagesHTML(list, duplicatePerStudent = true) {
+            if (!list.length) {
+                return '<p class="text-center py-20 text-slate-500">Data siswa tidak ditemukan.</p>';
+            }
+            // Jika duplicatePerStudent aktif: 1 siswa dicetak 2x berdampingan (8 siswa = 16 label per halaman A4)
+            // Jika tidak: 1 siswa 1 label (16 siswa per halaman A4)
+            const items = [];
+            if (duplicatePerStudent) {
+                list.forEach(s => { items.push(s); items.push(s); });
+            } else {
+                list.forEach(s => items.push(s));
+            }
+
+            const perPage = 16; // 2 kolom x 8 baris rapi di kertas A4
+            const pages = [];
+            for (let i = 0; i < items.length; i += perPage) {
+                const chunk = items.slice(i, i + perPage);
+                const isLast = (i + perPage >= items.length);
+                pages.push(`
+                <div class="print-page label-page ${!isLast ? 'page-break-after' : ''}" style="padding: 10mm 10mm;">
+                    <div class="grid grid-cols-2 gap-x-5 gap-y-3.5">
+                        ${chunk.map(s => buildLabelCardHTML(s)).join('')}
+                    </div>
+                </div>`);
+            }
+            return pages.join('');
+        }
+
+        function updateToolbarVisibility() {
+            const isSKL = docType === 'skl';
+            const isLabel = docType === 'label';
+            document.getElementById('tb-skl-mode').classList.toggle('hidden', !isSKL);
+            document.getElementById('tb-skl-no').classList.toggle('hidden', !isSKL);
+            document.getElementById('wrap-tb-photo').classList.toggle('hidden', isSKL || isLabel);
+            document.getElementById('wrap-tb-karya').classList.toggle('hidden', isSKL || isLabel);
+            document.getElementById('wrap-tb-g7').classList.toggle('hidden', isSKL || isLabel);
+            document.getElementById('wrap-tb-label-dup').classList.toggle('hidden', !isLabel);
+            document.getElementById('tb-doc-type').value = docType;
+        }
+
+        function changeDocType() {
+            docType = document.getElementById('tb-doc-type').value;
+            updateToolbarVisibility();
+            renderAll();
+        }
+
+        function renderAll() {
+            if (!appData) return;
+            const opts = {
+                withPhoto: document.getElementById('tb-photo').checked,
+                withKarya: document.getElementById('tb-karya').checked,
+                withG7: document.getElementById('tb-g7').checked
+            };
+            const root = document.getElementById('print-root');
+            const sub = document.getElementById('toolbar-subtitle');
+
+            const getList = () => appData.students
+                .filter(s => s.status === 'aktif' && (kelasId === 'ALL' || s.kelasId === kelasId))
+                .sort((a, b) => (a.nama || '').localeCompare(b.nama || '', 'id'));
+
+            if (docType === 'rapor') {
+                const s = appData.students.find(x => x.id === sid);
+                sub.textContent = s ? `Rapor Semester — ${s.nama}` : 'Siswa tidak ditemukan';
+                root.innerHTML = s ? buildRaporHTML(s, opts, true) : '<p class="text-center py-20 text-slate-500">Data siswa tidak ditemukan.</p>';
+            } else if (docType === 'rapor_batch') {
+                const list = getList();
+                sub.textContent = `Rapor Massal (${list.length} siswa)`;
+                root.innerHTML = list.map((s, idx) => buildRaporHTML(s, opts, idx === list.length - 1)).join('');
+            } else if (docType === 'profil') {
+                const s = appData.students.find(x => x.id === sid);
+                sub.textContent = s ? `Cover & Profil — ${s.nama}` : 'Siswa tidak ditemukan';
+                root.innerHTML = s ? buildProfilHTML(s, true) : '';
+            } else if (docType === 'profil_batch') {
+                const list = getList();
+                sub.textContent = `Cover & Profil Massal (${list.length} siswa)`;
+                root.innerHTML = list.map((s, idx) => buildProfilHTML(s, idx === list.length - 1)).join('');
+            } else if (docType === 'skl') {
+                const s = appData.students.find(x => x.id === sid);
+                sub.textContent = s ? `SKL — ${s.nama}` : 'Siswa tidak ditemukan';
+                root.innerHTML = s ? buildSKLHTML(s) : '';
+            } else if (docType === 'label') {
+                const list = getList();
+                const dup = document.getElementById('tb-label-dup').checked;
+                sub.textContent = `Label Nama Siswa (${list.length} siswa${dup ? ', 2×/siswa' : ''})`;
+                root.innerHTML = buildLabelPagesHTML(list, dup);
+            }
+        }
+
+        async function initPrint() {
+            document.getElementById('tb-photo').checked = qs.get('photo') !== '0';
+            document.getElementById('tb-karya').checked = qs.get('karya') !== '0';
+            document.getElementById('tb-g7').checked = qs.get('g7') !== '0';
+            if (docType === 'skl') {
+                document.getElementById('tb-skl-mode').value = qs.get('sklMode') || 'resmi';
+                document.getElementById('tb-skl-no').value = qs.get('sklNo') || '';
+            }
+            updateToolbarVisibility();
+
+            try {
+                const cached = sessionStorage.getItem('rapordigi_print_data');
+                if (cached) {
+                    appData = JSON.parse(cached);
+                    renderAll();
+                } else {
+                    const res = await fetch('api.php?action=load');
+                    const json = await res.json();
+                    if (json.ok && json.data) {
+                        appData = json.data;
+                        renderAll();
+                    } else {
+                        document.getElementById('print-root').innerHTML = '<div class="max-w-lg mx-auto my-20 bg-white p-8 rounded-2xl shadow text-center"><p class="font-bold text-rose-600">Data cetak belum tersedia.</p><p class="text-xs text-slate-500 mt-1">Silakan buka halaman ini dari menu <b>Cetak Dokumen A4</b> di aplikasi utama.</p></div>';
+                    }
+                }
+            } catch (e) {
+                document.getElementById('print-root').innerHTML = '<div class="max-w-lg mx-auto my-20 bg-white p-8 rounded-2xl shadow text-center"><p class="font-bold text-rose-600">Gagal memuat data cetak.</p></div>';
+            }
+            lucide.createIcons();
+        }
+
+        window.onload = initPrint;
+    </script>
+</body>
+</html>
